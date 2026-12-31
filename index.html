@@ -540,7 +540,7 @@ button.big { border-radius:14px; }
 .clist .cs { color:var(--mute2); }
 .log li { border-bottom:1px solid #dfe7f2; } .log li span { color:var(--mute2); }
 .stats { background:#fff; border:1px solid var(--line2); border-radius:10px; padding:6px 10px; }
-#toast { background:var(--navy); color:#fff; border:2px solid #fff; border-radius:999px; box-shadow:0 6px 16px rgba(0,0,0,.4); padding:7px 18px; }
+#toast { background:var(--navy); color:#fff; border:2px solid #fff; border-radius:18px; box-shadow:0 6px 16px rgba(0,0,0,.4); padding:7px 18px; }
 #hint { background:rgba(15,31,64,.9); color:#fff; border-radius:999px; border:1px solid rgba(255,255,255,.3); }
 
 /* カードの中身 */
@@ -2724,6 +2724,8 @@ ER.RPG = {
    曲の音量・効果音の音量・文字の大きさ・時間の速さ。ブラウザに残る(セーブとは別)
    開き方: タイトル・日中・当直中の「記録」にある「設定」ボタン(data-settings) */
 window.ER = window.ER || {};
+/* テストプレイ用の章えらび(タイトルのロゴを5回タップ)。売るときは false にする */
+ER.TEST_JUMP = true;
 (function () {
   const ER = window.ER, KEY = 'touchoku-life-settings-v1';
   const DEF = { music: 0.8, sfx: 0.8, font: 'm', speed: 'normal' };
@@ -2966,6 +2968,7 @@ window.ER = window.ER || {};
   //  腕前70以上で起こる。起こりやすさは 腕前70で約25%・85で約50%・100で約75%(仮置き)
   NC.STAY_MIN = 70; NC.STAY_K = 1 / 60;
   ER.EVENTS.stayNurse = { title: '看護師さんのひとこと', lines: [], effect: () => '処方/治療して帰宅になりました。' };
+  ER.EVART = ER.EVART || {}; ER.EVART.stayNurse = ['', 'nurse', { h: '#4a3222' }, 'bulb']; // 絵(ケーキの絵が出ていた)
   const _fire = N.fireEvent;
   N.fireEvent = function (id, extra) {
     if (id === 'stay' && extra && extra.pid != null) {
@@ -2999,6 +3002,11 @@ window.ER = window.ER || {};
   ER.EVENTS.goHomeOk = { title: 'このくらいなら入院したくない', lines: ['あなたは、入院が必要なわけを、ていねいに話した。', '「……わかりました。先生がそこまで言うなら、入院します」'], effect: () => '入院になりました。' };
   ER.EVENTS.goHomeNg = { title: 'このくらいなら入院したくない', lines: ['あなたは説得しようとしたが、気持ちは変わらなかった。', '「やっぱり帰ります。何かあったら、また来ますから」'], effect: () => '帰宅しました。' };
   ER.EVENTS.goHomeBack = { title: '先ほども搬送した患者なのですが', lines: [], effect: () => 'さっき帰した患者さんが、救急車で戻ってきます。' };
+  // イベントの絵(イコプさん 1/1: 絵がなくて、看護師さんのケーキの絵が出ていた)
+  ER.EVART = ER.EVART || {};
+  { const pt = { h: '#2b1d14', c: '#8a6a4a' };
+    ER.EVART.goHome = ['', 'patient', pt, 'q']; ER.EVART.goHomeOk = ['', 'patient', pt, 'heart'];
+    ER.EVART.goHomeNg = ['', 'patient', pt, 'x']; ER.EVART.goHomeBack = ['red', 'patient', pt, 'bang']; }
   const storyNight = n => !!(n.rpgCh4 || n.rpgCh4Pending || n.rpgCh5 || n.rpgFirstNight || n.rpgNoEvents);
   const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
@@ -3119,7 +3127,7 @@ window.ER = window.ER || {};
   ];
   S.VACCINE = [
     { lines: ['ある当直中に、お客さんが現れた。', 'そのお客さんは体の一部が黒く変色してきていた。'] },
-    { lines: ['「先生、私はあなたを信じています。あの勇者の血を引くあなたなら、この病気も治すことができるはずです」'] },
+    { lines: ['「先生、私はあなたを信じています。あなたなら、この病気も治すことができるはずです」'] },
     { lines: ['その男は、青白く輝くワクチンをもっていた。', 'これは、漆黒変性症を治す特効薬なのだ。'], vaccine: true },
     { lines: ['「これを私に・・・？しかし、これを私に渡せば、あなたの病気が治らないことに」'] },
     { lines: ['「私はいいのです、先生これを使って、治療法を開発してください。そして私の・・・娘を助けてください。娘ももうすぐ・・・発症してしまうのです」'] },
@@ -3202,6 +3210,7 @@ window.ER = window.ER || {};
     return r;
   };
   N.crash = function (p) {
+    if (p && p.rpgMioPt) { p.hp = p.hpMax; return; } // 7章: 不適合輸血のミオも急変しない
     if (p && p.rpgHero) { this.rpgHeroFail = true; p.hp = p.hpMax; return; } // 5章: 主人公は急変しない(やり直しの場面になる)
     const before = { crash: this.counts.crash, pen: this.penalties.length };
     _crash.apply(this, arguments);
@@ -3292,8 +3301,12 @@ window.ER = window.ER || {};
   // もう1人の先生の仕組みで動く(軽い人を引き受ける)。見立ての正しさと速さはミオの能力しだい
   MIO.colCfg = function (pr) {
     const m = MIO.get(pr), a = MIO.avg(m);
-    return { mio: true, names: [MIO.NAME], acc: Math.min(0.95, 0.55 + a / 250), dur: [Math.max(15, Math.round(55 - a / 4)), Math.max(30, Math.round(85 - a / 3))], minWait: 10, tiers: a >= 70 ? ['軽症', '中等症'] : ['軽症'] };
+    return { mio: true, names: [MIO.NAME], acc: Math.min(0.95, 0.55 + a / 250), dur: [Math.max(15, Math.round(55 - a / 4)), Math.max(30, Math.round(85 - a / 3))], minWait: 10, takeAmb: true };
   };
+  // ミオは誰でも診はじめる。能力の平均が足りない病気だと、少し診たところで「手に負えません」と先生を呼ぶ(イコプさん 1/1)。必要な平均は仮置き
+  MIO.NEED = { '軽症': 0, '中等症': 70, '重症': 100 };
+  MIO.canHandle = (pr, p) => MIO.avg(MIO.get(pr)) >= (MIO.NEED[p.d.tier] ?? 0);
+  MIO.HELP_AFTER = [3, 6]; // 診察室に来てから何分で呼びに来るか
   // 1人診るごとに伸びる
   MIO.afterSee = function (pr, ok) {
     const m = MIO.get(pr); m.seen = (m.seen || 0) + 1; if (ok) m.right = (m.right || 0) + 1;
@@ -3308,7 +3321,7 @@ window.ER = window.ER || {};
     const row = k => { const v = m[k] || 0, r = rank(v); return `<div class="miorow"><span class="ml">${LBL[k]}</span><b class="rk r${r}">${r}</b><span class="mbar"><i style="width:${Math.min(100, v / 2)}%"></i></span><em>${Math.floor(v)}</em></div>`; };
     const acc = m.seen ? Math.round(100 * (m.right || 0) / m.seen) + '%' : '—';
     return `<div class="miost"><div class="mioimg">${ER.MIO_ART ? `<img ${"sr" + "c"}="${ER.MIO_ART.stand}" alt="ミオ">` : ''}</div>
-      <div class="miobody"><h3>ミオ <small>${(pr.story || {}).ch >= 9 ? '研修医' : '見学中の医学生'}</small></h3>
+      <div class="miobody"><h3>ミオ <small>${(pr.story || {}).ch >= 9 ? '医師' : '研修医'}</small></h3>
       ${KEYS.map(row).join('')}
       <div class="miofacts"><span>一緒に働いた夜 <b>${m.nights || 0}</b></span><span>診た患者さん <b>${m.seen || 0}</b></span><span>見立てが合った <b>${acc}</b></span><span>教えた回数 <b>${m.taught || 0}</b></span></div>
       <p class="mute miohint">一緒に当直するほど、教えるほど、ミオは育ちます。</p></div></div>
@@ -3338,7 +3351,7 @@ window.ER = window.ER || {};
   S.ALL.push(S.D_MENTOR);
 
   // ---- 章の題 ----
-  Object.assign(S.CH_TITLES, { 4: '白衣の少女', 5: '勇者の血', 6: '世界を救うのは', 7: '人類の希望', 8: '夜明け' });
+  Object.assign(S.CH_TITLES, { 4: '白衣の少女', 5: '一族の血', 6: '世界を救うのは', 7: '人類の希望', 8: '夜明け' });
   S.LAST_CH = 8;
 
   // ---- 文(はなしや) ----
@@ -3347,9 +3360,9 @@ window.ER = window.ER || {};
     { lines: ['ある昼下がり、家の呼び鈴が鳴った。', '玄関に立っていたのは、あの夜に救った娘さんだった。'] },
     { lines: ['「ミオといいます。先日は、本当にありがとうございました」'], mio },
     { lines: ['ミオは、使いこまれた医学書を何冊も抱えていた。', '「父の病気を、もう誰にも渡したくないんです」'], mio },
-    { lines: ['「先生、私に医学を教えてください」'], mio },
+    { lines: ['「先生、私は研修医なんです。私に医学を教えてください」'], mio },
     { lines: ['あなたは少し迷って、それからうなずいた。', '昼のあいた時間に、教えることにしよう。'] },
-    { title: 'ミオに教えよう', lines: ['日中に「ミオに教える」ができるようになった(1コマ)。', '3回教えると、物語が進む。', '教えると、ミオが当直に見学に来て、軽い患者さんを引き受けてくれる。一緒に働くほど、ミオは育つ。'] },
+    { title: 'ミオに教えよう', lines: ['日中に「ミオに教える」ができるようになった(1コマ)。', '3回教えると、物語が進む。', '教えると、ミオが当直に来て、軽い患者さんを引き受けてくれる。一緒に働くほど、ミオは育つ。'] },
   ];
   S.MIO_NOTE = [
     { lines: ['教え終わって片づけをしていると、ミオのノートが開いたままになっていた。'] },
@@ -3361,14 +3374,9 @@ window.ER = window.ER || {};
     { lines: ['「ありがとう、先生」', '帰りぎわの患者さんにそう言われて、ミオは目を丸くした。'], mio },
     { lines: ['「私・・・先生って、呼ばれました」', '泣きそうな顔で、ミオは笑った。'], mio },
   ];
+  // 5章のはじまり(イコプさん 1/1: 茶色の手紙はなくした)。ゲームの案内だけ出す
   S.LETTER2 = [
-    { lines: ['ある朝、また郵便受けに手紙が入っていた。', '今度は黒ではない。古びた茶色の封筒で、差出人は書いていない。'] },
-    { lines: ['中には、一枚の古い写真が入っていた。', '白衣を着た老人。亡くなった祖父だった。'] },
-    { letter: '漆黒変性症は　ある一族の血を狩るために作られた', lines: ['写真の裏に、一行だけ書かれていた。'] },
-    { lines: ['「あの勇者の血を引くあなた」', 'ワクチンをくれた男の言葉が、よみがえる。'] },
-    { lines: ['祖父の一族は、漆黒変性症に負けない血を持っていた。', '組織はその血を兵器に変えようとし、あなたはそれを断って逃げてきたのだ。'] },
-    { lines: ['「・・・組織は、また何か仕掛けてきます」', 'ミオが、写真をじっと見つめていた。'], mio },
-    { title: 'うその患者に気をつけて', lines: ['組織が「うその患者」を送りこんでくる。', '訴えは軽いのに、本当は重い病気。問診と診察では見抜けない。', '合う検査で正体をつかみ、入院させよう。'] },
+    { title: '次の当直は、長い夜', lines: ['日中に体力を回復して、ミオと一緒に備えよう。'] },
   ];
   S.FAKE_FOUND = [
     { lines: ['検査の結果を見て、あなたは息をのんだ。', '軽い訴えの裏に、重い病気が隠れていた。'] },
@@ -3383,7 +3391,7 @@ window.ER = window.ER || {};
   ];
   S.LONG_START = [
     { lines: ['当直が始まってすぐ、電話が鳴りやまなくなった。', '「黒い皮膚の患者さんが、町じゅうで倒れています」'] },
-    { lines: ['組織が、漆黒変性症を町にばらまいたのだ。'] },
+    { lines: ['漆黒変性症が世に広まってきてるのだ。'] },
     { lines: ['「先生、私も診ます」', 'ミオが、白衣のボタンをとめた。'], mio },
     { title: '長い夜', lines: ['漆黒変性症の患者さんが、次々にやってくる。', 'ミオと二人で、朝まで持ちこたえよう(急変は2人まで)。'] },
   ];
@@ -3419,7 +3427,7 @@ window.ER = window.ER || {};
     { lines: ['「ああ・・・」', 'あなたは、ただうなずいた。'], dawn: true },
   ];
   S.EPILOGUE = [
-    { title: 'それから', lines: ['一年後。ミオは国家試験に受かり、モグリではなくなった。', '今夜も救急外来の灯りがつく。', '「先生、次の患者さん、呼びますね」', '夜明けまで、まだ長い。'], mio },
+    { title: 'それから', lines: ['一年後。ミオはもう立派な一人前の医師だ。', 'あの老人を助けてから、漆黒変性症の患者は見なくなった。', '「先生、次の患者さん、呼びますね」'], mio },
     { title: 'ストーリークリア！', lines: ['このあとも当直生活は続けられます。', 'ミオが、ときどき一緒に当直してくれます。'] },
   ];
 })();
@@ -3428,11 +3436,34 @@ window.ER = window.ER || {};
 (function () {
   const ER = window.ER, S = ER.STORY, MIO = ER.MIO, N = ER.Night.prototype;
   // 7章(今の5章)のはじめ: 章の札を7章に、ミオのノートの一行を一瞬見せる。能力の説明はミオの能力に合わせる(説明の文はゲームの案内で、イコプさんの物語の文ではない)
-  S.CH5_START[0] = { chapter: 7, title: '第7章　人類の希望', lines: [] };
-  S.CH5_START.splice(1, 0, S.NOTE_LINE);
-  S.CH5_START.forEach(pg => { pg.lines = pg.lines.map(l => l.replace('能力はすべて100。', '能力は、ミオがあなたと積み上げてきたもの。')); });
-  // 今の5章の終わり(人類の希望を習得)は、物語のまんなかになったので、案内の一行だけ変える
-  S.ENDING.forEach(pg => { pg.lines = pg.lines.map(l => l === 'ストーリークリア！　このあとも当直生活は続けられます。' ? '物語は、もう少しだけ続く。' : l); });
+  // 7章 人類の希望(イコプさんが直した物語 1/1): ミオが先生の血を自分に注射して治療する → 今度は先生が不適合輸血のミオを診る
+  S.CH5_START = [
+    { chapter: 7, title: '第7章　人類の希望', lines: [] },
+    { lines: ['ミオ「死なせない・・・あなたは、みんなの希望なのだから」'], mio: true },
+    { lines: ['「ミオ、君にはこの病気は治せない…分かっているだろう、この病気を治せるのは、私の一族の血を引くものだけなんだ」'] },
+    { lines: ['ミオ「ええ、だから、こうするんです！」'], mio: true },
+    { lines: ['ミオは私の血を採血すると、なんと自分の体に注射した！'] },
+    { lines: ['ミオ「これで、一時的にでも、私は先生の一族です！さあ、治療します！」'], mio: true },
+    { lines: ['先生「馬鹿な、そんなことをしたら！」'] },
+    { title: 'ミオとして、先生を治療しよう', lines: ['能力は、ミオがあなたと積み上げてきたもの。患者は、先生自身。', '問診と身体診察をしたら、カルテの「漆黒変性症を治療する」を選べる。'], hint: true },
+  ];
+  S.HERO_CURED = [
+    { lines: ['先生「身体が、軽くなってきた、、、」'] },
+    { lines: ['ミオ「先生、、、よかっ、、た、、、」'], mio: true },
+    { title: '今度は、あなたがミオを診る', lines: ['ベッドには、ミオ。', '問診と身体診察をしたら、入院させることができる。'], hint: true },
+  ];
+  S.ENDING = [
+    { lines: ['あなた「ミオ、これで大丈夫だ。無茶なことして」'] },
+    { lines: ['ミオ「へへ、、、先生には、2回も助けてもらいましたね」'], mio: true },
+    { title: '特殊能力「人類の希望」を習得', lines: ['手をかざしただけで、患者の体力がいったん全回復する(カルテから、1晩に1回)。', '物語は、もう少しだけ続く。'], hope: true },
+  ];
+  // 3章: 娘さんが運ばれてきたとき(イコプさん 1/1「漆黒変性症だ」)
+  S.DAUGHTER_ARRIVE = [{ lines: ['ワクチンをくれた男の娘さんが運ばれてきた。', '漆黒変性症だ。'] }];
+  // 7章の後半: ミオの不適合輸血(問診と身体診察でわかる)
+  S.D_MIO = Object.assign({}, S.D_HERO, { id: 'mio_transfusion', name_ja: '不適合輸血', tier: '重症', black: false, severity: 60, urgency: 30, diagnosis_difficulty: 20, history_fit: 90, test_fit: 60, treatment_fit: 60, note: '先生の血を自分に注射したミオ',
+    exam: { fit: 90, sign: '高い熱と悪寒、血圧が下がっている。尿が赤黒い', signExam: 0, signGain: 30 },
+    text: { age: [24, 28], sex: 'f', say: ['寒気が・・・止まりません', '腰と胸が、痛くて・・・', '注射したところが、熱いです'], clue: '先生の血を自分に注射した。不適合輸血・・・', clueKnow: 0, clueGain: 30 } });
+  S.ALL.push(S.D_MIO);
 
   // 主人公の顔の絵を出すページ(イコプさんの文はそのまま。どのページに顔を出すかだけ決める)
   if (ER.HERO_ART) { ER.HERO_IMG = new Image(); ER.HERO_IMG.src = ER.HERO_ART.face; }
@@ -3728,11 +3759,11 @@ window.ER = window.ER || {};
     unlockCount: 4, unlockFrom: ['inaka', 'machi', 'toshi', 'bed', 'slum', 'univ', 'msf'], unlockText: 'どれか4つの病院をクリアすると選べる' });
   if (ER.RPG && ER.RPG.HOSPITALS && !ER.RPG.HOSPITALS.includes('kaminari')) ER.RPG.HOSPITALS.push('kaminari');
 
-  // もう1人の先生の設定(main.js が使う)。神鳴先生は自分の受け持ちを診る(待合の人は取らない)
+  // もう1人の先生の設定(main.js が使う)。神鳴先生もミオと同じしくみで、待合の人を呼び入れ、救急車の人も受けて1人ずつ診る(イコプさん 1/1)
   ER.COLLEAGUE = {
     univ: { names: ['佐伯', '高木', '早川', '真壁', '岸本', 'ハリス'], minWait: 10, dur: [30, 60], acc: 0.88 },
     msf: { names: ['ハリス', 'ムベキ', 'ソフィア', '早川'], minWait: 10, dur: [30, 60], acc: 0.88 },
-    kaminari: { names: ['神鳴'], rival: true, share: 0.85 }, // 来た患者さん全体の85%を自分の受け持ちとして診る(仮置き)
+    kaminari: { names: ['神鳴'], rival: true, minWait: 5, dur: [12, 20], acc: 0.98, takeAmb: true }, // とびきり能力の高い先生: 待って5分の人から、12〜20分で、見立ては98%正しい(仮置き)
   };
 
   // 物語(イコプさんの文から)
@@ -3898,6 +3929,17 @@ window.ER = window.ER || {};
     const s = right * 100 + seen * 30 - (c.crash || 0) * 300 - (r.misdx || 0) * 200 - (r.refused || 0) * 150 + ({ S: 1000, A: 500 }[night.rpgRank] || 0);
     return Math.max(0, Math.round(s));
   };
+})();
+
+// ---- 救急車も入院もない病院(ほんわか夜間診療所)では、それに関わるイベントを起こさない(イコプさん 12/31 23:53) ----
+(function () {
+  const ER = window.ER, N = ER.Night.prototype;
+  const AMB = new Set(['e10', 'e22', 'e31', 'e40', 'e41', 'e46', 'e55', 'e59', 'e64', 'e97', 'e107', 'ramen']); // 救急車・救急隊のイベント
+  const ADMIT = new Set(['e11', 'e19', 'e45', 'e60', 'e93', 'beds', 'stay', 'stayOk', 'stayNg']); // 入院・病棟・ベッドのイベント(師長がベッドを増やす、など)
+  const blocked = (n, id) => { const h = n.hospital || {}; return (h.noAmb && AMB.has(id)) || (h.noAdmit && ADMIT.has(id)); };
+  const _on = N.ev2On; N.ev2On = function (id) { if (blocked(this, id)) return false; return _on.apply(this, arguments); };
+  const _can = N.canEv; N.canEv = function (id) { if (blocked(this, id)) return false; return _can.apply(this, arguments); };
+  ER.evBlocked = blocked;
 })();
 
 </script>
@@ -4225,7 +4267,7 @@ window.ER = window.ER || {};
   ER.hxSkillMult = (p, stat) => { const need = p && p.d && B.NEED[p.d.tier]; if (!need) return 1; return Math.max(B.MIN, Math.min(B.MAX, Math.pow(Math.max(0, stat) / need, B.POW))); };
   const _gain = N.gainConf;
   N.gainConf = function (p, base, fit, stat, decay, n, extra = 1, godLabel = null) {
-    if ((godLabel === '神問診' || godLabel === '神診察') && !(p && p.rpgHero)) extra *= ER.hxSkillMult(p, stat);
+    if ((godLabel === '神問診' || godLabel === '神診察') && !(p && (p.rpgHero || p.rpgMioPt))) extra *= ER.hxSkillMult(p, stat);
     return _gain.call(this, p, base, fit, stat, decay, n, extra, godLabel);
   };
   ER.hxCap = p => (B.CAP && p && p.d && B.CAP[p.d.tier]) || Infinity;
@@ -4248,6 +4290,30 @@ window.ER = window.ER || {};
     p.hx = (p.hx || 0) + keep;
     return r;
   };
+  // 体力0のまま急変対応を続けると、確率で倒れる(イコプさん 1/1)。急変が起きたときの1回(元の版と同じ15%)に加えて、
+  // 対応中は10分ごとに CRASH_COLLAPSE_10MIN の確率(仮置き10%。60分の対応でおよそ半分)。物語で倒れない夜は今までどおり倒れない
+  B.CRASH_COLLAPSE_10MIN = 0.10;
+  { const P = ER.Night.prototype, _sm = P.stepMinute;
+    P.stepMinute = function () {
+      const r = _sm.apply(this, arguments);
+      const d = this.doctor;
+      if (!this.over && d && d.kind === 'crash' && this.stamina <= 0 && this.t > (d.start || 0) && (this.t - (d.start || 0)) % 10 === 0 && Math.random() < B.CRASH_COLLAPSE_10MIN) {
+        const CF = ER.CONFIG, c0 = CF.COLLAPSE_CHANCE; CF.COLLAPSE_CHANCE = 1; try { this.maybeCollapse('crash'); } finally { CF.COLLAPSE_CHANCE = c0; }
+      }
+      return r;
+    }; }
+  // 子どもの年の言い方と、子どもが怒ったときの台詞(やるたろう 1/1: 「心春ちゃん(1歳女性)」「赤ちゃんが『ちゃんと診てくれるんですか！』」が不自然)
+  { const P = ER.Night.prototype, _as = P.ageSex, _al = P.alert;
+    P.ageSex = function (p) {
+      const dmax = p && p.d && p.d.text && p.d.text.age ? p.d.text.age[1] : 99;
+      if (p && p.age <= 1 && dmax <= 1) return '赤ちゃん・' + (p.sex === 'm' ? '男の子' : '女の子');
+      if (p && p.age < 13) return p.age + '歳の' + (p.sex === 'm' ? '男の子' : '女の子');
+      return _as.apply(this, arguments);
+    };
+    P.alert = function (a) {
+      if (a && a.kind === 'complaint') { const p = this.get(this.complaints[this.complaints.length - 1]); if (p && p.age < 10) { a.text = a.text.replace('が怒り出しました！', 'の家族が怒り出しました！'); a.sub = a.sub.replace(/^「/, '(家族)「'); } }
+      return _al.apply(this, arguments);
+    }; }
 })();
 
 </script>
@@ -5666,7 +5732,12 @@ window.ER = window.ER || {};
       // 前髪
       if (!thin) {
         g.beginPath();
-        if (side) { g.arc(0, hy, hr + 0.15, Math.PI * (f > 0 ? 0.92 : 0.85), Math.PI * (f > 0 ? 2.15 : 2.08)); /* 左向きも頭の上半分に髪(前は下半分に描いていて、はげて見えた) */ g.quadraticCurveTo(-f * 0.5, hy - 1.4, f * hr * 0.2, hy - 0.6); }
+        if (side) { /* 横顔: 髪は頭のうしろ半分と上をおおい、前は目より上で止める(イコプさん: 前髪が顔にかかって見えた)。右向きの形を作り、左向きは左右反転 */
+          const P = (x, y) => [f * x, y], r = hr + 0.15, A = a => [r * Math.cos(a), hy + r * Math.sin(a)];
+          let pt = P(...A(Math.PI * 0.7)); g.moveTo(pt[0], pt[1]);
+          for (let k = 0; k <= 16; k++) { const a = Math.PI * (0.7 + (1.9 - 0.7) * k / 16); pt = P(...A(a)); g.lineTo(pt[0], pt[1]); }
+          let c1 = P(hr * 0.55, hy - 1.2), e1 = P(hr * 0.15, hy - 1.5); g.quadraticCurveTo(c1[0], c1[1], e1[0], e1[1]);
+          let c2 = P(-hr * 0.35, hy - 1.1), e2 = P(-hr * 0.55, hy + 0.9); g.quadraticCurveTo(c2[0], c2[1], e2[0], e2[1]); }
         else { g.arc(0, hy, hr + 0.15, Math.PI * 0.98, Math.PI * 2.02); g.quadraticCurveTo(hr * 0.4, hy - 2.6, 0, hy - 1.8); g.quadraticCurveTo(-hr * 0.5, hy - 2.4, -hr - 0.15, hy); }
         g.closePath(); paint(g, hair);
         oval(g, -1.4, hy - 3.4, 1.4, 0.6, shade(hair, 0.28), 0);
@@ -5696,6 +5767,7 @@ window.ER = window.ER || {};
   ER.drawLying = function (g, px, py, o) {
     o = o || {};
     const skin = o.skin || '#f2c9a0', hair = o.hair || '#2b1d14', bl = o.blanket || '#9ec1e6';
+    if (o.long) { g.beginPath(); g.ellipse(px + 8, py + 6.2, 4.6, 4.4, 0, 0, Math.PI * 2); paint(g, hair, 0.5); } // 長い髪は枕に広がる(ミオ)
     circ(g, px + 8, py + 5, 3.4, skin);
     g.beginPath(); g.arc(px + 8, py + 5, 3.55, Math.PI * 1.05, Math.PI * 1.95); g.closePath(); paint(g, hair, 0.5);
     if (o.mood >= 2) { [6.7, 9.3].forEach(x => line(g, px + x - 0.5, py + 5.6, px + x + 0.5, py + 5.6, INK, 0.4)); } else [6.7, 9.3].forEach(x => circ(g, px + x, py + 5.5, 0.45, '#1f2128', 0));
@@ -5969,9 +6041,24 @@ window.ER = window.ER || {};
     g.textAlign = align || 'left'; g.fillText(t, x, y);
   }
 
+  // 横幅に収まるように、文を何行かに分ける(「、」「。」のあとで切れるなら、そこで切る)
+  function wrapLines(g, text, mw) {
+    const out = []; let cur = '';
+    for (const ch of text) {
+      if (g.measureText(cur + ch).width <= mw) { cur += ch; continue; }
+      if ('、。」）)'.includes(ch)) { cur += ch; continue; } // 句読点を行の頭に出さない
+      const k = Math.max(cur.lastIndexOf('、'), cur.lastIndexOf('。'));
+      if (k >= cur.length - 12 && k > 0) { out.push(cur.slice(0, k + 1)); cur = cur.slice(k + 1) + ch; } else { out.push(cur); cur = ch; }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
   ER.drawRecordCard = function (cv, rec) {
-    const W = 1080, H = 1350; cv.width = W; cv.height = H;
-    const g = cv.getContext('2d'), d = rec.data || {}, st = rec.stats || {};
+    const W = 1080, g = cv.getContext('2d'), d = rec.data || {}, st = rec.stats || {};
+    // 説明の文は切らずに、何行でも全部出す(イコプさん 1/1)。行が増えた分だけ、下の段とカードを伸ばす
+    const TXT_W = W - 170, TXT_LH = 34; let txtLines = [];
+    if (rec.text) { g.font = `500 24px ${FF}`; txtLines = wrapLines(g, rec.text, TXT_W); }
+    const extra = Math.max(0, txtLines.length - 1) * TXT_LH, H = 1350 + extra; cv.width = W; cv.height = H;
     // 地: 紺のマス目
     const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0e2238'); bg.addColorStop(1, '#16314a'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
     g.strokeStyle = 'rgba(95,184,216,.10)'; g.lineWidth = 1; for (let x = 0; x <= W; x += 36) { g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, H); g.stroke(); } for (let y = 0; y <= H; y += 36) { g.beginPath(); g.moveTo(0, y + .5); g.lineTo(W, y + .5); g.stroke(); }
@@ -6001,7 +6088,8 @@ window.ER = window.ER || {};
     g.fillStyle = '#cfe0ff'; fitText(g, '人生の総合得点', sx, sy - 36, 150, 22, 800, 'center'); g.fillStyle = '#ffffff'; fitText(g, String(rec.score ?? 0), sx, sy + 32, 160, 76, 800, 'center'); g.font = `800 26px ${FF}`; g.fillText('点', sx, sy + 70);
     // 称号
     if (rec.achTitle) { g.fillStyle = '#5d6b84'; g.font = `500 26px ${FF}`; g.textAlign = 'left'; g.fillText('称号', 80, 452); g.fillStyle = '#b06a00'; fitText(g, '「' + rec.achTitle + '」', 150, 452, 520, 30, 800); }
-    if (rec.text) { g.fillStyle = '#5d6b84'; g.font = `500 24px ${FF}`; let t = rec.text; const mw = W - 170; if (g.measureText(t).width > mw) { while (t.length > 1 && g.measureText(t + '…').width > mw) t = t.slice(0, -1); t += '…'; } g.textAlign = 'left'; g.fillText(t, 80, 494); }
+    if (txtLines.length) { g.fillStyle = '#5d6b84'; g.font = `500 24px ${FF}`; g.textAlign = 'left'; txtLines.forEach((t, i) => g.fillText(t, 80, 494 + i * TXT_LH)); }
+    g.save(); g.translate(0, extra); // ここから下は、説明の文が伸びた分だけ下げて描く
     // 能力
     const ROWS = [['問診力', st.hist], ['診察力', st.exam], ['知識', st.know], ['手技', st.skill], ['人徳', st.human], ['体力', st.stamina]];
     const px = 70, py = 526, pw = 450, rowH = 64;
@@ -6045,6 +6133,7 @@ window.ER = window.ER || {};
       g.textAlign = 'left'; g.fillStyle = '#5d6b84'; g.font = `500 26px ${FF}`; g.fillText(a, x, y);
       g.textAlign = 'right'; g.fillStyle = '#1c2a44'; fitText(g, b, x + dw / 2 - 48, y, 230, 28, 800, 'right');
     });
+    g.restore();
     // 足もと
     g.textAlign = 'center'; g.fillStyle = '#a9c4dc'; g.font = `500 26px ${FF}`; g.fillText('#ナイトシフトドクター', W / 2, H - 22);
   };
@@ -6083,7 +6172,7 @@ window.ER = window.ER || {};
   let doctor = null, actors = new Map(), nurses = [], medics = [], ambs = [], floats = [];
   let roomPid = [null, null, null], treatPid = [], seatPid = {}, wardOcc = [];
   // 解放条件(元の版と同じ): unlock=すべてクリア / unlockCount=unlockFrom のうちいくつクリア
-  function hospLeft(pr, h) { const cl = (pr && pr.cleared) || {}; if (h.unlockCount) return Math.max(0, h.unlockCount - h.unlockFrom.filter(id => cl[id]).length); return h.unlock ? h.unlock.filter(id => !cl[id]).length : 0; }
+  function hospLeft(pr, h) { if (pr && pr.testAll) return 0; /* テストプレイの章えらびで始めたセーブは、どの病院も選べる(イコプさん 1/1) */ const cl = (pr && pr.cleared) || {}; if (h.unlockCount) return Math.max(0, h.unlockCount - h.unlockFrom.filter(id => cl[id]).length); return h.unlock ? h.unlock.filter(id => !cl[id]).length : 0; }
   let modal = null, sheet = null, skill = null, speedIdx = 0, frame = 0, timeAcc = 0, last = 0;
   let bubbles = [], keys = {}, pendingTalk = null, tapMark = null, lastResultCount = {}, toastTimer = 0;
   let resultShown = false;
@@ -6169,7 +6258,7 @@ window.ER = window.ER || {};
     sceneMode = 'night';
     night = null; closeSheet();
     const hs = RC.HOSPITALS.map(id => ER.hospital(id));
-    openModal('title', `<div class="ttl lg">${ER.titleLogoSVG ? ER.titleLogoSVG() : '<div class="ttl0">NIGHT SHIFT DOCTOR</div><div class="ttl1">ナイトシフトドクター</div><div class="ttl2">〜夜明けまでの救急外来〜</div>'}</div>
+    openModal('title', `<div class="ttl lg" data-testtap="1">${ER.titleLogoSVG ? ER.titleLogoSVG() : '<div class="ttl0">NIGHT SHIFT DOCTOR</div><div class="ttl1">ナイトシフトドクター</div><div class="ttl2">〜夜明けまでの救急外来〜</div>'}</div>
       ${slotsHtml()}<div class="row" style="justify-content:center;margin:4px 0 8px"><button class="big on" data-start="1">新しく始める</button><button class="big" data-dex="title">病気図鑑</button><button class="big" data-ach="title">実績</button><button class="big" data-history="1">歴代の医師${loadHistory().length ? '(' + loadHistory().length + '人)' : ''}</button><button class="big" data-settings="title">設定</button></div>
       <p class="lead tiplead">黒衣の組織から逃れ、この町にたどり着いた医師。昼の仕事は避け、当直のバイトで食いつなぐ。夜の救急外来を歩き回り、患者さんを診て、帰宅か入院かを決める。答え合わせは翌朝。</p>
       <h4>医師タイプ</h4><div class="pick" id="pkType">${C.PRESETS.map(p => `<button data-preset="${p.id}" class="${p.id === preset.id ? 'on' : ''}"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></button>`).join('')}</div>
@@ -6186,6 +6275,39 @@ window.ER = window.ER || {};
       <div class="row"><button class="big on" data-start="1">当直を始める</button></div>`, 'wide');
     // スマホは窓が画面いっぱいなので、タイトルの絵を窓の上に帯で出す
     if (phone && ER.TITLE_ART) { const t = document.querySelector('#modal .ttl'); if (t) { t.classList.add('art'); t.style.backgroundImage = `url(${ER.TITLE_ART.src})`; } }
+  }
+
+  // ---------- テストプレイ用の章えらび(イコプさん 1/1「後半のテストプレイのたびに最後までやるのが大変」) ----------
+  // タイトルのロゴを5回続けてタップすると開く。売るときは ER.TEST_JUMP = false にすれば出なくなる
+  let testTaps = [];
+  const TEST_CH = [
+    { id: '1', ch: 1, name: '1章', desc: 'はじめから(名前と割り振りなし)', st: {} },
+    { id: '2', ch: 2, name: '2章', desc: '病院をひとつクリアしたあと', st: {} },
+    { id: '3', ch: 3, name: '3章', desc: '漆黒変性症を見たあと。ワクチンを持った男が来る', st: { ch2Nights: 1 } },
+    { id: '3b', ch: 3, name: '3章の後半', desc: 'ワクチンの研究ずみ。今夜、娘さんが運ばれてくる', st: { ch2Nights: 1, vaccine: true, research: true } },
+    { id: '4', ch: 4, name: '4章 白衣の少女', desc: 'ミオに教える(日中)から', st: { ch2Nights: 1, vaccine: true, research: true, daughter: true } },
+    { id: '5', ch: 5, name: '5章 勇者の血(長い夜)', desc: '手紙のあと。次の夜が長い夜', st: { ch2Nights: 1, vaccine: true, research: true, daughter: true, mioNote: true }, mio: { taught: 3, lv: 45 } },
+    { id: '6', ch: 6, name: '6章', desc: '当直が始まってすぐ、発症に気づく夜', st: { ch2Nights: 1, vaccine: true, research: true, daughter: true, mioNote: true, fake: true, longDone: true }, mio: { taught: 3, lv: 70 } },
+    { id: '7', ch: 6, name: '7章', desc: '6章の夜が始まってすぐ力尽きて、7章へ', st: { ch2Nights: 1, vaccine: true, research: true, daughter: true, mioNote: true, fake: true, longDone: true, testFast7: true }, mio: { taught: 3, lv: 80 } },
+    { id: '8', ch: 8, name: '8章 夜明け', desc: '組織の長が運ばれてくる夜', st: { ch2Nights: 1, vaccine: true, research: true, daughter: true, mioNote: true, fake: true, longDone: true, hope: true }, mio: { taught: 3, lv: 90 } },
+    { id: '9', ch: 9, name: 'クリアのあと', desc: '物語を終えたあとの毎日', st: { ch2Nights: 1, vaccine: true, research: true, daughter: true, mioNote: true, fake: true, longDone: true, hope: true, ch8Card: true }, mio: { taught: 3, lv: 100 } },
+  ];
+  function showTestJump() {
+    openModal('testjump', `<h3>テストプレイ用 章えらび</h3><p class="lead">選んだ章から、新しいセーブで始めます。${saveSlot + 1}番の枠に入ります。${loadSlot(saveSlot) ? '<b>この枠のセーブは消えます。</b>' : ''}</p>
+      <div class="pick">${TEST_CH.map(c => `<button data-testjump="${c.id}"><b>${esc(c.name)}</b><small>${esc(c.desc)}</small></button>`).join('')}</div>
+      <div class="row"><button data-title="1">もどる</button></div>`, 'wide');
+  }
+  function testJump(id) {
+    const c = TEST_CH.find(x => x.id === id); if (!c) return;
+    const pr = ER.newProfile(preset), lv = c.ch <= 1 ? 0 : c.ch <= 3 ? 75 : c.ch <= 7 ? 95 : 115;
+    if (lv) ['hist', 'exam', 'know', 'skill', 'human'].forEach(k => { pr[k] = Math.max(pr[k], lv); });
+    pr.name = 'テスト先生'; pr.testAll = true; pr.stamina = Math.max(pr.stamina, c.ch >= 4 ? 90 : 70); pr.staminaNow = pr.stamina;
+    if (c.ch >= 2) { pr.money = Math.max(pr.money || 0, 1000000); pr.day = 10; pr.career = { nights: 9 }; pr.cleared = { inaka: true, machi: true }; if (c.ch >= 8) RC.HOSPITALS.slice(0, 4).forEach(h => { pr.cleared[h] = true; }); }
+    pr.story = { v: 2, ch: c.ch, ...c.st }; if (c.ch === 9) pr.story.cleared8 = pr.day;
+    if (c.mio) { const m = ER.MIO.get(pr); ['hist', 'exam', 'know', 'skill', 'human'].forEach(k => { m[k] = Math.max(m[k] || 0, c.mio.lv); }); m.taught = c.mio.taught; m.nights = 5; m.seen = 12; m.right = 10; }
+    profile = ER.day.ensure(pr); profile.phase = 'day'; writeSave(profile); closeModal();
+    if (c.ch === 1) { mkReady = profile; profile = null; showStory([...ER.STORY.PROLOGUE, ER.STORY.chapterCard(1)], () => startNight(false)); return; }
+    showDay();
   }
 
   // セーブの枠は3つ(イコプさんの指示 12/31)。1番目の枠は前からのセーブと同じ場所なので、いまのセーブはそのまま1番目に入る
@@ -6247,15 +6369,14 @@ window.ER = window.ER || {};
       if (st.ch === 2) { if ((st.ch2Nights || 0) >= 2 || Math.random() < SY.BLACK_CH2_CHANCE) night.rpgAddBlack(SY.D_BLACK, 90 + Math.floor(Math.random() * 300)); st.ch2Nights = (st.ch2Nights || 0) + 1; }
       if (st.ch === 3 && !st.vaccine) night.rpgVaccineAt = SY.VACCINE_AT;
       if (st.ch === 3 && st.research && !st.daughter) { night.rpgDaughterNext = true; night.rpgAddBlack(SY.D_BLACK_T, 60 + Math.floor(Math.random() * 240)); }
-      else if (st.ch >= 3 && st.research && st.ch !== 8 && !(st.ch === 5 && st.fake) && Math.random() < SY.BLACK_CH3_CHANCE * (st.ch >= 9 ? 0.4 : 1)) night.rpgAddBlack(SY.D_BLACK_T, 60 + Math.floor(Math.random() * 600));
+      else if (st.ch >= 3 && st.ch < 8 && st.research && st.ch !== 5 && Math.random() < SY.BLACK_CH3_CHANCE * (st.ch >= 9 ? 0.4 : 1)) night.rpgAddBlack(SY.D_BLACK_T, 60 + Math.floor(Math.random() * 600));
       if (st.ch === 6) night.rpgCh4Pending = true; /* 6章(今の4章)の夜 */
-      // 5章 勇者の血: うその患者が来る → 見抜いたら次の夜は「長い夜」(js/mio.js)
-      if (st.ch === 5 && !st.fake) night.rpgAddBlack(ER.MIO.makeFake(diseases), 120 + Math.floor(Math.random() * 280), { rpgBlack: true });
-      if (st.ch === 5 && st.fake && !st.longDone) { night.rpgLong = true; night.rpgNoEvents = true; night.rpgLongCrash = 0; night.rpgLongPending = true; for (let i = 0; i < ER.MIO.LONG_BLACK; i++) night.rpgAddBlack(SY.D_BLACK_T, 40 + Math.round(i * 640 / ER.MIO.LONG_BLACK) + Math.floor(Math.random() * 60)); }
+      // 5章 勇者の血: 5章に入った次の夜が「長い夜」(js/mio.js)。うその患者はイコプさんの判断でなくした(1/1「よくわからないから消していい」)
+      if (st.ch === 5 && !st.longDone) { night.rpgLong = true; night.rpgNoEvents = true; night.rpgLongCrash = 0; night.rpgLongPending = true; for (let i = 0; i < ER.MIO.LONG_BLACK; i++) night.rpgAddBlack(SY.D_BLACK_T, 40 + Math.round(i * 640 / ER.MIO.LONG_BLACK) + Math.floor(Math.random() * 60)); }
       // 8章 夜明け: 組織の長が運ばれてくる
       if (st.ch === 8) { night.rpgCh8 = true; night.rpgNoEvents = true; night.rpgAddBlack(SY.D_MENTOR, 200 + Math.floor(Math.random() * 60)); }
     }
-    // ミオが一緒に当直する(4章からの見学、物語のあとも、ときどき。もう1人の先生がいる大きな病院では来ない)
+    // ミオが一緒に当直する(4章から、物語のあとも、ときどき。もう1人の先生がいる大きな病院では来ない)
     if (!colleague && ER.MIO && ER.MIO.joins(profile, !!colCfg)) { colleague = makeColleague(ER.MIO.colCfg(profile)); colleague.mio = true; }
     // 特別な夜(js/nights.js): 満月・雪・停電
     { const sp = ER.pickSpecialNight && ER.pickSpecialNight(night, profile); if (sp) { night.addLog('今夜は' + sp.name + '。' + sp.text); setTimeout(() => { if (night && !night.over) toast('今夜は「' + sp.name + '」' + sp.text + '(手当つき)'); }, 1800); } }
@@ -6500,7 +6621,7 @@ window.ER = window.ER || {};
   function closeSheet() { sheet = null; const el = $('sheet'); if (el) { el.hidden = true; el.innerHTML = ''; } }
   function say(who, text) { openSheet('say', `<div class="sayw"><b>${esc(who)}</b><p>${esc(text)}</p><div class="row"><button data-close="1">とじる</button></div></div>`); }
 
-  function face12(p, size) { return ER.faceSVG ? ER.faceSVG(p, size, p.rpgHero ? 3 : night.look(p), p.angry) : ''; }
+  function face12(p, size) { if (p && p.rpgMioPt && ER.MIO_ART) return `<img ${"sr" + "c"}="${ER.MIO_ART.face}" width="${size}" height="${size}" style="border-radius:8px;object-fit:cover" alt="ミオ">`; /* 7章のミオはミオの絵の顔 */ return ER.faceSVG ? ER.faceSVG(p, size, p.rpgHero ? 3 : night.look(p), p.angry) : ''; }
   function confBar(p) { const c = Math.round(p.conf); return `<div class="conf"><span>確診</span><i><b style="width:${c}%;background:hsl(${Math.min(120, c * 1.2)},70%,45%)"></b></i><em>${c}%</em></div>`; }
 
   function openWaiting(pid) {
@@ -6534,15 +6655,15 @@ window.ER = window.ER || {};
     const hm = Math.round(ER.actMinutes(C.HISTORY_MIN, night.stats.hist) * night.timeFactor()), em = Math.round(ER.actMinutes(C.EXAM_MIN, night.stats.exam) * night.timeFactor());
     let why = '';
     if (night.doctor) why = night.doctor.label + 'の途中です';
-    else if (p.testUntil) why = night.testInfo(p.testKind).name + 'の検査中(あと' + Math.max(0, Math.ceil(p.testUntil - night.t)) + '分)';
+    else if (p.testUntil) why = night.testInfo(p.testKind).name + 'の結果待ち(あと' + Math.max(0, Math.ceil(p.testUntil - night.t)) + '分)';
     const tests = sheet && sheet.kind === 'karte' && sheet.pid === pid && sheet.tests;
     const hint = night.showTestHint(p);
     const testGrid = C.TESTS.filter(x => !(night.hospital.noTests || []).includes(x.id)).map(x => {
       const used = p.testCounts[x.id], off = used || night.powerOut(x.id) || !can || (IMAGING.includes(x.id) && (p.drawBy != null || p.ivBy != null));
       const v = p.d.tests[x.id], cls = hint && !used ? (v >= C.TEST_HINT_GOOD ? 'hint2' : v >= C.TEST_HINT_OK ? 'hint1' : '') : '';
-      if (x.id === 'blood') return `<button data-act="draw" class="${cls}" ${off || !night.canDraw(p) ? 'disabled' : ''}>採血(自分で)<small>${used ? '済み' : p.labUntil != null ? '結果待ち' : p.drawBy != null ? '看護師さんが採っている' : night.docDrawMin() + '分+結果' + ER.RPG.NURSE.DRAW_LAB_MIN + '分'}</small></button>`;
+      if (x.id === 'blood') return `<button data-act="draw" class="${cls}" ${off || !night.canDraw(p) ? 'disabled' : ''}>採血(自分で)<small>${p.labUntil != null ? '結果待ち あと' + Math.max(0, Math.ceil(p.labUntil - night.t)) + '分' : used ? '結果あり' : p.drawBy != null ? '看護師さんが採っている' : night.docDrawMin() + '分+結果' + ER.RPG.NURSE.DRAW_LAB_MIN + '分'}</small></button>`;
       const nbusy = IMAGING.includes(x.id) && (p.drawBy != null || p.ivBy != null);
-      return `<button data-test="${x.id}" class="${cls}" ${off ? 'disabled' : ''}>${esc(x.name)}<small>${used ? '済み' : nbusy ? '看護師さんの作業のあと' : night.testMinutes(x) + '分' + (IMAGING.includes(x.id) ? '・検査室' : '')}</small></button>`;
+      return `<button data-test="${x.id}" class="${cls}" ${off ? 'disabled' : ''}>${esc(x.name)}<small>${p.testUntil && p.testKind === x.id ? '結果待ち あと' + Math.max(0, Math.ceil(p.testUntil - night.t)) + '分' : used ? '結果あり' : nbusy ? '看護師さんの作業のあと' : night.testMinutes(x) + '分' + (IMAGING.includes(x.id) ? '・検査室' : '')}</small></button>`;
     }).join('');
     const results = p.testLog.map(L => `<li><b>${esc(L.name)}</b> ${esc(L.word)}</li>`).join('');
     openSheet('karte', `<div class="pt"><div class="face">${face12(p, 48)}</div><div><b>${esc(night.name(p))}</b><div class="mute">${p.amb ? '救急車・' : ''}${lookText(p)}${p.ivUntil ? '・点滴中' : ''}${p.labUntil != null ? '・採血の結果待ち(あと' + Math.max(0, Math.ceil(p.labUntil - night.t)) + '分)' : ''}</div></div></div>
@@ -6560,7 +6681,7 @@ window.ER = window.ER || {};
         return `<button data-act="ivnurse" ${ok && night.canIV(p) ? '' : 'disabled'}>点滴を看護師さんに<small>${p.ivUntil ? '落としている' : p.ivBy != null ? '取っている' : st ? esc(st.name) + 'さん ' + night.nurseIVMin(ni) + '分' : '手がいっぱい'}</small></button>
         <button data-act="drawnurse" ${ok && night.canDraw(p) ? '' : 'disabled'}>採血を看護師さんに<small>${p.testCounts.blood ? '済み' : p.labUntil != null ? '結果待ち' : p.drawBy != null ? '採っている' : st ? esc(st.name) + 'さん ' + night.nurseDrawMin(ni) + '分+結果' + ER.RPG.NURSE.DRAW_LAB_MIN + '分' : '手がいっぱい'}</small></button>`; })()}
         ${(() => { const a0 = actors.get(p.id), inTreat = a0 && a0.treat != null && treatPid[a0.treat] === p.id, nf = M.treatBeds.length - treatCount(); return (inTreat || p.rpgHero) ? '' : `<button data-act="totreat" ${nf > 0 && a0 && a0.state === 'bed' && !(night.doctor && night.doctor.pid === p.id) ? '' : 'disabled'}>処置室で待ってもらう<small>${nf > 0 ? '空き' + nf + '床・診察室が空く' : '満床'}</small></button>`; })()}</div>
-      ${p.rpgHero ? `<div class="acts dec"><button class="on" data-act="cure" ${p.conf >= 70 && can ? '' : 'disabled'}>漆黒変性症を治療する<small>${p.conf < 70 ? '確診70%で選べる' : p.testUntil ? '検査の結果を待ってから(カルテを閉じると時間が進む)' : 'ワクチンの治療法で'}</small></button></div>` : ''}
+      ${p.rpgHero ? `<div class="acts dec"><button class="on" data-act="cure" ${p.nHist >= 1 && p.nExam >= 1 && can ? '' : 'disabled'}>漆黒変性症を治療する<small>${!(p.nHist >= 1 && p.nExam >= 1) ? '問診と身体診察のあとで選べる' : 'ワクチンの治療法で'}</small></button></div>` : ''}
       ${story().hope && !night.rpgHopeUsed && !p.rpgHero ? `<div class="acts"><button data-act="hope" ${can ? '' : 'disabled'}>手をかざす<small>人類の希望・体力が全回復(1晩1回)</small></button></div>` : ''}
       <div class="acts dec" ${p.rpgHero ? 'style="display:none"' : ''}>
         <button data-decide="home" ${can ? '' : 'disabled'}>処方/治療して帰宅</button>
@@ -6580,6 +6701,8 @@ window.ER = window.ER || {};
 
   function onClick(e) {
     if (modal && modal.kind === 'skill') { skillStop(); return; }
+    if (ER.TEST_JUMP && modal && modal.kind === 'title' && e.target.closest('[data-testtap]')) { /* テストプレイ用: ロゴを5回続けてタップで章えらび */
+      const now = Date.now(); testTaps = testTaps.filter(t => now - t < 3000); testTaps.push(now); if (testTaps.length >= 5) { testTaps = []; showTestJump(); } return; }
     const b = e.target.closest('button,[data-skillstop]'); if (!b) return;
     const d = b.dataset;
     if (d.ach) { showAch(d.ach); return; }
@@ -6604,6 +6727,7 @@ window.ER = window.ER || {};
     if (d.slot !== undefined) { setSlot(+d.slot); showTitle(); return; }
     if (d.start && loadSlot(saveSlot) && !d.overwrite) { const p = loadSlot(saveSlot).profile; openModal('confirm', `<h3>${saveSlot + 1}番の枠で新しく始めますか？</h3><p class="lead">${esc(p.name || '先生')}(${esc(p.type || '')}・${p.day}日目)のセーブは消えます。</p><div class="row"><button data-title="1">やめる</button><button class="on big" data-start="1" data-overwrite="1">消して始める</button></div>`); return; }
     if (d.start) { showMake(); return; }
+    if (d.testjump) { testJump(d.testjump); return; }
     if (d.alloc && mk) { const [k, dv] = d.alloc.split(':'), n = Number(dv); if ($('nameIn')) mk.name = $('nameIn').value; const a = (mk.alloc[k] || 0) + n; if (a >= 0 && (n < 0 || (mkLeft() > 0 && mk.base[k] + a * C.MAKE_POINT_VALUE <= 100))) mk.alloc[k] = a; renderMake(); return; }
     if (d.allocreset && mk) { if ($('nameIn')) mk.name = $('nameIn').value; mk.alloc = {}; renderMake(); return; }
     if (d.namego) {
@@ -6649,13 +6773,17 @@ window.ER = window.ER || {};
         if (ok) { SFX.pon(); toast('看護師の' + night.nurseStaff[ni].name + 'さんに' + (d.act === 'ivnurse' ? '点滴' : '採血') + 'を頼んだ'); openKarte(p.id); }
         return;
       }
-      if (d.act === 'cure') { if (p.rpgHero && p.conf >= 70) finishStory(); return; }
+      if (d.act === 'cure') { if (p.rpgHero && p.nHist >= 1 && p.nExam >= 1) heroCured(); return; } /* 7章: 問診と身体診察のあとで治療できる(イコプさん 1/1) */
       if (d.act === 'hope') { if (story().hope && !night.rpgHopeUsed) { night.rpgHopeUsed = true; if (night.abCut) night.abCut('人類の希望', true, true); p.hp = p.hpMax; const a0 = actors.get(p.id); if (a0) floats.push({ text: '体力全回復', x: a0.x, y: a0.y - 1.9, t: 0, color: '#88c0d0' }); SFX.good(); toast('手をかざした。' + p.call + 'の体力が全回復した'); openKarte(p.id); } return; }
       startSkill(d.act, p); return;
     }
     if (d.decide) {
       { const p0 = night.get(sheet && sheet.pid); if (p0 && p0.rpgHero) { toast('この患者さんは、ここで治療します'); return; } }
       const p = night.get(sheet.pid); if (!p) return;
+      if (p.rpgMioPt) { /* 7章の後半: 不適合輸血のミオは、問診と身体診察のあとで入院させる(入院できない病院では転院) */
+        const okKind = d.decide === 'admit' || (d.decide === 'transfer' && night.hospital.noAdmit);
+        if (!okKind || !(p.nHist >= 1 && p.nExam >= 1)) { toast('ミオは、問診と身体診察をしてから入院させよう'); return; }
+        p.conf = Math.max(p.conf, 70); if (night.bedsUsed >= night.beds) night.bedsUsed = night.beds - 1; }
       if (p.rpgMentor && (d.decide !== 'admit' || p.conf < 70)) { toast('組織の長は、確診70%以上で入院させて治療しよう'); return; }
       if (p.conf < C.DECIDE_CONFIRM_BELOW && !d.sure) {
         const label = { home: '帰宅', admit: '入院', transfer: '転院搬送' }[d.decide];
@@ -6909,7 +7037,7 @@ window.ER = window.ER || {};
     openModal('call', `<div class="evhead">救急隊から電話</div><h3>受け入れできますか？</h3>
       <div class="pt"><div class="face">${face12(p, 48)}</div><div><b>${esc(night.ageSex(p))}</b><div class="mute">${lookText(p)}</div></div></div>
       <p class="said">「${esc(p.say)}」</p>
-      ${full ? '<p class="red">診察室も処置室もいっぱいなので、断るしかありません。</p>' : `<p class="mute">受け入れると、救急入口から${freeRoom() >= 0 ? M.rooms[freeRoom()].label : '処置室'}へ運ばれてきます。</p>`}
+      ${full ? '<p class="red">診察室も処置室もいっぱいなので、断るしかありません。</p>' : `<p class="mute">受け入れると、${colWillTake(p) ? (colleague.mio ? 'ミオ' : colleague.name + '先生') + 'が' + M.rooms[colleague.room].label + 'で診ます' : '救急入口から' + (freeRoom() >= 0 ? M.rooms[freeRoom()].label : '処置室') + 'へ運ばれてきます'}。</p>`}
       <p class="mute">今夜断った回数: ${night.refused}回(${C.AMB_REFUSE_LIMIT}回で減給)</p>
       <div class="row"><button data-amb="0">断る</button>${full ? '' : '<button class="on big" data-amb="1">受け入れる</button>'}</div>`, 'alarm');
   }
@@ -6920,16 +7048,19 @@ window.ER = window.ER || {};
     const SY = ER.STORY, st = story();
     // 3章: ワクチンを持った男が来る
     if (night.rpgVaccineAt != null && night.t >= night.rpgVaccineAt && !night.rpgVaccineSpawned) { night.rpgVaccineSpawned = true; spawnVisitor({ kind: 'event', ev: 'vaccine', story: true }); }
+    // 3章: 娘さんが運ばれてきた(イコプさん 1/1)
+    if (!night.rpgDaughterArrShown) { const pd = night.patients.find(q => q.rpgDaughter && actors.has(q.id) && !actors.get(q.id).hidden); if (pd) { night.rpgDaughterArrShown = true; showStory(SY.DAUGHTER_ARRIVE); return; } }
+    // 7章の後半: ミオを入院させた → 物語の山場の終わり
+    if (night.rpgCh5 && !night.rpgMioPtDone) { const pm = night.patients.find(q => q.rpgMioPt && (q.status === 'admit' || q.status === 'transfer')); if (pm) { night.rpgMioPtDone = true; finishStory(); return; } }
     // 3章: 娘さんを救えた
     if (night.rpgDaughterSaved && !night.rpgDaughterShown) { night.rpgDaughterShown = true; st.daughter = true; const pid = night.rpgDaughterSaved; bubble(pid, 'ありがとうございました・・・'); showStory(SY.DAUGHTER); return; }
     // 4章: 当直が始まった直後に発症に気づく
-    if (night.rpgCh4Pending && night.t >= 1) { night.rpgCh4Pending = false; night.rpgCh4 = true; showStory(SY.CH4_START); return; }
+    if (night.rpgCh4Pending && night.t >= 1) { night.rpgCh4Pending = false; night.rpgCh4 = true; showStory(SY.CH4_START, () => { if (st.testFast7 && night) { delete st.testFast7; night.stamina = 0; } }); return; }
     // 4章: 力尽きる → 5章へ
     if (night.rpgCh4 && night.stamina <= 0) { night.rpgCh4 = false; closeSheet(); showStory(SY.CH4_DOWN, startCh5); return; }
     // 5章: 主人公が急変しかけた → もう一度
     if (night.rpgHeroFail) { night.rpgHeroFail = false; showStory(SY.HERO_RETRY); return; }
-    // 5章: うその患者 / 長い夜
-    if (night.rpgFakeResult && !night.rpgFakeShown) { night.rpgFakeShown = true; if (night.rpgFakeResult === 'found') { st.fake = true; showStory(SY.FAKE_FOUND); } else showStory(SY.FAKE_MISS); return; }
+    // 5章: 長い夜
     if (night.rpgLongPending && night.t >= 1) { night.rpgLongPending = false; showStory(SY.LONG_START); return; }
     // 8章: 組織の長
     if (night.rpgCh8 && !night.rpgMentorShown) { const pm = night.patients.find(q => q.rpgMentor); if (pm) { night.rpgMentorShown = true; showStory(SY.MENTOR_ARRIVE); return; } }
@@ -6949,9 +7080,26 @@ window.ER = window.ER || {};
     night.stamina = night.staminaMax;
     const p = night.makePatient(SY.D_HERO, false); p.rpgHero = true; p.sex = 'm'; p.age = Math.max(30, p.age || 40); p.call = 'あなた'; p.full = profile.name || '主人公'; p.status = 'slot'; p.arrivedAt = night.t; p.lastCare = night.t;
     night.patients.push(p); night.slots.push(p.id); roomPid[0] = p.id;
-    const r = M.rooms[0], a = newActor(p, r.bed.x, r.bed.y); a.state = 'bed'; a.lying = true; a.chair = false; a.comp = null; a.ride = 'walk'; a.skin = '#5a4e52'; a.hair = '#1e1a18'; a.body = '#f4f6f8';
-    doctor.x = r.stand.x; doctor.y = r.stand.y; doctor.path = []; doctor.hero = true; pendingTalk = null;
+    const r = M.rooms[0], a = newActor(p, r.bed.x, r.bed.y); a.state = 'bed'; a.lying = true; a.chair = false; a.comp = null; a.ride = 'walk'; a.skin = '#b8a8a0'; a.hair = '#1e1a18'; a.body = '#f4f6f8';
+    standBeside(r); doctor.path = []; doctor.hero = true; pendingTalk = null;
     showStory(SY.CH5_START);
+  }
+  // 7章: ミオが先生を治した → 先生に操作が戻り、ベッドには不適合輸血のミオ(イコプさん 1/1)
+  // ベッドの横に立つ(ベッドに重ならないように)
+  function standBeside(r) { const ok = (x, y) => M.docWalk ? M.docWalk(x, y) : true; if (ok(r.bed.x + 1, r.bed.y)) { doctor.x = r.bed.x + 1; doctor.y = r.bed.y; doctor.dir = 'left'; } else if (ok(r.bed.x - 1, r.bed.y)) { doctor.x = r.bed.x - 1; doctor.y = r.bed.y; doctor.dir = 'right'; } else { doctor.x = r.stand.x; doctor.y = r.stand.y; doctor.dir = 'up'; } }
+  function heroCured() {
+    const SY = ER.STORY, hp = night.slots.map(id => night.get(id)).find(q => q && q.rpgHero);
+    closeSheet(); SFX.good();
+    showStory(SY.HERO_CURED, () => {
+      if (night.rpgSavedStats) Object.assign(night.stats, night.rpgSavedStats);
+      doctor.hero = false;
+      if (hp) { hp.status = 'helped'; night.slots = night.slots.filter(id => id !== hp.id); actors.delete(hp.id); if (roomPid[0] === hp.id) roomPid[0] = null; }
+      const p = night.makePatient(SY.D_MIO, false); p.rpgMioPt = true; p.sex = 'f'; p.age = 26; if (ER.makeIdentity) { const idt = ER.makeIdentity(26, 'f', night.usedNames || (night.usedNames = new Set())); p.face = idt.face; } p.call = 'ミオ'; p.full = 'ミオ'; p.hp = Math.round(p.hpMax * 0.4); p.status = 'slot'; p.arrivedAt = night.t; p.lastCare = night.t;
+      night.patients.push(p); night.slots.push(p.id); roomPid[0] = p.id;
+      const r = M.rooms[0], a = newActor(p, r.bed.x, r.bed.y); a.state = 'bed'; a.lying = true; a.chair = false; a.comp = null; a.ride = 'walk'; a.hair = '#1e1a18'; a.skin = '#f6d3b8'; a.long = true; a.body = '#f4f6f8';
+      standBeside(r); doctor.path = []; pendingTalk = null;
+      night.addLog('ミオが、あなたの漆黒変性症を治した。今度は、あなたが不適合輸血のミオを診る。');
+    });
   }
   function finishStory() {
     const st = story(), p = night.slots.map(id => night.get(id)).find(q => q && q.rpgHero);
@@ -7128,12 +7276,43 @@ window.ER = window.ER || {};
     const ri = M.rooms.length - 1, r = M.rooms[ri], names = cfg.names || COL_NAMES, nm = names[Math.floor(Math.random() * names.length)];
     return { cfg, rival: !!cfg.rival, name: nm, room: ri, x: r.stand.x, y: r.stand.y, dir: 'up', pid: null, until: 0, seen: 0, admit: 0, home: 0, wrong: 0, arrived: false, greeted: false };
   }
+  // ミオ「先生、私にはこの方、手に負えません」: 患者さんを先生に引き継ぐ(空いている診察室か処置室へ。どこも空いていなければミオの部屋のまま)
+  function mioHandOver(c, p, a) {
+    c.pid = null; c.arrived = false; c.helpAt = null; c.taken = Math.max(0, (c.taken || 1) - 1); night.rpgGoal = Math.max(3, Math.round(night.rpgGoalBase - c.taken * 0.6));
+    p.status = 'slot'; p.lastCare = night.t; if (!night.slots.includes(p.id)) night.slots.push(p.id); p.rpgFromMio = true;
+    if (roomPid[c.room] === p.id) roomPid[c.room] = null;
+    let i = freeRoom(); if (i >= 0) { roomPid[i] = p.id; a.treat = null; const sp = roomSpot(M.rooms[i], a); a.lying = false; go(a, sp.x, sp.y, 'toBed', () => { a.state = 'bed'; a.lying = !a.chair; a.dir = a.chair ? 'right' : 'down'; }); }
+    else { const ti = freeTreat(); if (ti >= 0) { treatPid[ti] = p.id; a.treat = ti; const b = M.treatBeds[ti]; a.lying = false; go(a, b.x, b.y, 'toBed', () => { a.state = 'bed'; a.lying = true; a.dir = 'down'; }); } else roomPid[c.room] = p.id; }
+    night.addLog('ミオが' + night.name(p) + 'を診ていたが、手に負えず、あなたが引き継いだ。');
+    night.alert({ kind: 'mio', block: true, text: 'ミオ「先生、私にはこの方、手に負えません」', sub: night.name(p) + 'を、あなたが引き継ぎます。' });
+  }
+  // 救急車の患者さんも、ミオの手が空いていればミオの部屋へ(物語の患者さんは先生が診る)
+  // 救急車の人をミオや神鳴先生が受けるかどうか(電話の窓の文で使う。mioTakeAmb と同じ条件)
+  function colWillTake(p) {
+    const c = colleague; if (!c || !(c.mio || (c.cfg && c.cfg.takeAmb)) || c.pid || !night || night.over) return false;
+    if (p.rpgHero || p.rpgDaughter || p.rpgBlack || p.rpgStory || p.rpgVaccine || p.rpgMentor) return false;
+    return !(roomPid[c.room] && night.get(roomPid[c.room]) && night.get(roomPid[c.room]).status === 'slot' && actors.has(roomPid[c.room]));
+  }
+  function mioTakeAmb(p) {
+    const c = colleague; if (!c || !(c.mio || c.cfg.takeAmb) || c.pid || !night || night.over) return false; /* ミオと神鳴先生は救急車の人も受ける */
+    if (p.rpgHero || p.rpgDaughter || p.rpgBlack || p.rpgStory || p.rpgVaccine || p.rpgMentor) return false;
+    if (roomPid[c.room] && night.get(roomPid[c.room]) && night.get(roomPid[c.room]).status === 'slot' && actors.has(roomPid[c.room])) return false;
+    night.slots = night.slots.filter(id => id !== p.id); p.status = 'colleague'; c.pid = p.id; c.takenAt = night.t; c.helpAt = null; c.arrived = false; roomPid[c.room] = p.id;
+    c.taken = (c.taken || 0) + 1; if (!c.rival) night.rpgGoal = Math.max(3, Math.round(night.rpgGoalBase - c.taken * 0.6)); if (c.mio) night.rpgMioJoined = true;
+    return true;
+  }
   function colleagueTick() {
     const c = colleague; if (!c || !night) return;
-    if (!c.greeted && night.t >= 1) { c.greeted = true; toast(c.mio ? 'ミオ「今夜も見学させてください。待っている人、少し診てみます」' : c.rival ? '神鳴先生「' + M.rooms[c.room].label + 'を使う。……始めよう」' : c.name + '先生「今夜は' + M.rooms[c.room].label + 'で一緒に診ます。待っている人を少し引き受けますね」'); }
+    if (!c.greeted && night.t >= 1) { c.greeted = true; toast(c.mio ? 'ミオ「今夜もよろしくお願いします。待っている人、少し診てみます」' : c.rival ? '神鳴先生「' + M.rooms[c.room].label + 'を使う。……始めよう」' : c.name + '先生「今夜は' + M.rooms[c.room].label + 'で一緒に診ます。待っている人を少し引き受けますね」'); }
     if (c.pid) {
       const p = night.get(c.pid), a = actors.get(c.pid);
       if (!p || !a) { c.pid = null; return; }
+      /* 止まったままにならないように(イコプさん 1/1「時々ミオが全然動かない」): 患者さんが別の状態になったら手を離し、診察室に着かないままなら席に着かせる */
+      if (p.status !== 'colleague') { if (roomPid[c.room] === p.id) roomPid[c.room] = null; c.pid = null; c.arrived = false; return; }
+      if (!c.arrived && a.state === 'bed' && spotOf(p.id)) { c.arrived = true; const dr = c.cfg.dur || [30, 60]; c.until = night.t + dr[0] + Math.floor(Math.random() * (dr[1] - dr[0] + 1)); } // 救急車で運ばれて来た人も、ベッドに着いたら診はじめる
+      if (c.mio && c.arrived && c.helpAt == null && !ER.MIO.canHandle(profile, p)) { const H = ER.MIO.HELP_AFTER; c.helpAt = night.t + H[0] + Math.floor(Math.random() * (H[1] - H[0] + 1)); }
+      if (c.mio && c.helpAt != null && night.t >= c.helpAt) { mioHandOver(c, p, a); return; }
+      if (!c.arrived && night.t - (c.takenAt ?? night.t) > 40) { const sp = roomSpot(M.rooms[c.room], a); a.path = []; a.x = sp.x; a.y = sp.y; a.state = 'bed'; a.lying = !a.chair; a.dir = a.chair ? 'right' : 'down'; c.arrived = true; const dr = c.cfg.dur || [30, 60]; c.until = night.t + dr[0] + Math.floor(Math.random() * (dr[1] - dr[0] + 1)); }
       if (c.arrived && night.t >= c.until) { // 帰宅か入院を決める
         const ok = Math.random() < (c.cfg.acc || 0.88), adm = ok ? !!p.d.needsAdmit : !p.d.needsAdmit;
         c.seen++; if (c.rival) night.rpgRivalSeen = c.seen; if (!ok) c.wrong++; if (adm) c.admit++; else c.home++;
@@ -7145,21 +7324,16 @@ window.ER = window.ER || {};
       return;
     }
     if (night.over || night.blocked) return;
-    if (c.rival) { // 神鳴先生は自分の受け持ちの患者さんを次々に診る(来た患者さん全体の約 share を、来てから15分ほどで)
-      if (!c.plan) c.plan = night.schedule.map(sc => sc.t);
-      const n = Math.floor((c.cfg.share || 0.85) * c.plan.filter(t => t + 15 <= night.t).length);
-      if (n > c.seen) { c.seen = n; night.rpgRivalSeen = n; c.dir = c.dir === 'up' ? 'down' : 'up'; }
-      return;
-    }
+    if (c.mio && roomPid[c.room] && night.get(roomPid[c.room]) && night.get(roomPid[c.room]).status === 'slot' && actors.has(roomPid[c.room])) return; // 引き継いだ人がまだミオの部屋にいる
     const cand = night.waiting.map(id => night.get(id)).filter(p => p && !p.amb && !p.rpgHero && !p.rpgDaughter && !p.rpgBlack && !p.rpgStory && !p.rpgVaccine && (!c.cfg.tiers || c.cfg.tiers.includes(p.d.tier)) && night.t - p.arrivedAt >= (c.cfg.minWait ?? 10) && actors.has(p.id) && !stillAngry(p) && !busyWithDoctor(p.id));
     if (!cand.length) return;
     cand.sort((x, y) => x.arrivedAt - y.arrivedAt);
     const p = cand[0], a = actors.get(p.id);
-    night.waiting = night.waiting.filter(id => id !== p.id); p.status = 'colleague'; c.pid = p.id; roomPid[c.room] = p.id; c.taken = (c.taken || 0) + 1; if (!c.rival) night.rpgGoal = Math.max(3, Math.round(night.rpgGoalBase - c.taken * 0.6)); // 先生が引き受けた分だけ、今夜の目標の人数を減らす
+    night.waiting = night.waiting.filter(id => id !== p.id); p.status = 'colleague'; c.pid = p.id; c.takenAt = night.t; c.helpAt = null; roomPid[c.room] = p.id; c.taken = (c.taken || 0) + 1; if (!c.rival) night.rpgGoal = Math.max(3, Math.round(night.rpgGoalBase - c.taken * 0.6)); // 先生が引き受けた分だけ、今夜の目標の人数を減らす
     releaseSeat(p.id); const r = M.rooms[c.room]; if (a.chair === undefined) a.chair = night.look(p) < RC.CHAIR_LOOK_BELOW;
     const sp = roomSpot(r, a); a.lying = false;
     go(a, sp.x, sp.y, 'toBed', () => { a.state = 'bed'; a.lying = !a.chair; a.dir = a.chair ? 'right' : 'down'; if (colleague && colleague.pid === p.id) { colleague.arrived = true; const dr = colleague.cfg.dur || [30, 60]; colleague.until = night.t + dr[0] + Math.floor(Math.random() * (dr[1] - dr[0] + 1)); } });
-    bubble(p.id, c.name + (c.mio ? 'さん' : '先生') + 'に呼ばれた'); if (c.mio) night.rpgMioJoined = true;
+    bubble(p.id, c.mio ? '呼ばれた' : c.name + '先生に呼ばれた'); /* イコプさん 1/1: 患者さんが「ミオさんに呼ばれた」は不自然 */ if (c.mio) night.rpgMioJoined = true;
   }
   // 空いている診察室(ほかの人の予約が残っていても、その人がもう診察中でなければ空きとみなす)
   function freeRoom() { return roomPid.findIndex((pid, i) => !(colleague && i === colleague.room) && !(pid && night.get(pid) && night.get(pid).status === 'slot' && actors.has(pid))); }
@@ -7200,7 +7374,7 @@ window.ER = window.ER || {};
   }
   function spawnAmbulance(p) {
     const a = newActor(p, M.ambDoor.x - 1, M.ambDoor.y); a.hidden = true; a.chair = false; a.state = 'inAmb'; a.stretcher = true; a.lying = true;
-    let i = roomPid.indexOf(p.id); if (i < 0) { i = freeRoom(); if (i >= 0) roomPid[i] = p.id; else { const ti = freeTreat(); if (ti >= 0) { treatPid[ti] = p.id; a.treat = ti; } else roomPid[0] = p.id; } } // 診察室が満員なら処置室へ
+    let i = roomPid.indexOf(p.id); if (i < 0 && mioTakeAmb(p)) i = colleague.room; if (i < 0) { i = freeRoom(); if (i >= 0) roomPid[i] = p.id; else { const ti = freeTreat(); if (ti >= 0) { treatPid[ti] = p.id; a.treat = ti; } else roomPid[0] = p.id; } } // 診察室が満員なら処置室へ
     ambs.push({ x: 0, y: 17, ty: 8, pid: p.id, phase: 'in', light: 0 });
   }
 
@@ -7240,6 +7414,13 @@ window.ER = window.ER || {};
   function stillAngry(p) { return p && p.angry && (night.complaints.includes(p.id) || (night.doctor && night.doctor.kind === 'complaint' && night.doctor.pid === p.id)); }
   // 医師が話しかけに向かっている人・窓を開いている人は、立ち歩かない
   function busyWithDoctor(pid) { return (pendingTalk && pendingTalk.pid === pid) || (sheet && sheet.pid === pid && sheet.kind !== 'call'); }
+  // 検査の様子: 結果待ち(あと何分)か、結果が出た(まだ見ていない)か
+  function testStatus(p, a) {
+    if (p.testUntil) return { kind: 'wait', text: night.testInfo(p.testKind).name + 'の結果待ち あと' + Math.max(0, Math.ceil(p.testUntil - night.t)) + '分' };
+    if (p.labUntil != null) return { kind: 'wait', text: '採血の結果待ち あと' + Math.max(0, Math.ceil(p.labUntil - night.t)) + '分' };
+    if (a && a.newResult) { const L = p.testLog[p.testLog.length - 1]; return { kind: 'done', text: (L ? L.name + 'の' : '') + '結果が出ました！' }; }
+    return null;
+  }
   // 頭の上の印: 怒っている > 結果が出た > 苦しそう > 怒りかけ > 検査中
   function markFor(a, p) {
     if (!p || !['waiting', 'slot'].includes(p.status) || a.exiting) return null;
@@ -7368,7 +7549,7 @@ window.ER = window.ER || {};
         const px = a.x * T, py = a.y * T;
         if (a.stretcher && a.state !== 'bed' && a.state !== 'ward') { ER.drawStretcher(W, px, py); ER.drawLying(W, px, py, { skin: a.skin, hair: a.hair, body: a.body, mood, blanket: '#e5e9f0' }); }
         else if (a.lying && a.state === 'test') { const m = M.machines[a.machine]; ER.drawLying(W, m.on.x * T, m.on.y * T, { skin: a.skin, hair: a.hair, body: a.body, mood, blanket: '#f4f6f8' }); }
-        else if (a.lying) ER.drawLying(W, px, py, { skin: a.skin, hair: a.hair, body: a.body, mood, angry, blanket: a.state === 'ward' ? '#9ec1e6' : '#b9dcc8' });
+        else if (a.lying) ER.drawLying(W, px, py, { skin: a.skin, hair: a.hair, body: a.body, mood, angry, long: !!a.long, blanket: a.state === 'ward' ? '#9ec1e6' : '#b9dcc8' });
         else if (a.ride === 'stretch' && a.state !== 'bed') { ER.drawStretcher(W, px, py); ER.drawLying(W, px, py, { skin: a.skin, hair: a.hair, body: a.body, mood, blanket: '#e5e9f0' }); }
         else if (a.ride === 'wheel' && a.state !== 'bed') { ER.drawWheelchair(W, px, py); ER.drawPerson(W, px, py - 5, { skin: a.skin, hair: a.hair, body: a.body, dir: a.dir, step: 0, kind: 'patient', angry, mood, kid: a.kid, style: a.style, old: a.old, female: a.female, hs: a.hs, glasses: a.glasses, beard: a.beard }); ER.drawWheelchairFront(W, px, py); }
         else ER.drawPerson(W, px, py - (a.state === 'seat' || (a.state === 'bed' && a.chair) ? 5 : 3), { skin: a.skin, hair: a.hair, body: a.body, dir: a.dir, step: a.moving ? 1 + ((a.anim / 60) | 0) % 8 : 0, kind: 'patient', angry, mood, kid: a.kid, style: a.style, old: a.old, female: a.female, hs: a.hs, glasses: a.glasses, beard: a.beard });
@@ -7377,10 +7558,11 @@ window.ER = window.ER || {};
           if (sj) { const k = Math.max(0, Math.min(1, (night.t - sj.start) / Math.max(1, sj.until - sj.start))); W.fillStyle = '#0c0f16'; W.fillRect(px - 9, py - 13, 18, 4); W.fillStyle = sj.kind === 'iv' ? '#88c0d0' : '#ebcb8b'; W.fillRect(px - 8, py - 12, Math.round(16 * k), 2); } }
         if (a.state === 'ward' || !p) return;
         const mk = markFor(a, p);
-        if (mk) ER.drawMark(W, px, py - (a.lying ? -2 : 6), mk, frame);
+        const onBed = a.state === 'bed' && (roomPid.includes(p.id) || treatPid.includes(p.id)); // ベッドの人は、上の名札に検査の様子を出す(イコプさん: 確診のバーと重なって見にくい)
+        if (mk && !(onBed && (mk === 'test' || mk === 'result'))) ER.drawMark(W, px, py - (a.lying ? -2 : 6), mk, frame);
       } });
     }
-    if (colleague) { const c = colleague; list.push({ y: c.y, f: () => ER.drawPerson(W, c.x * T, c.y * T - 3, { skin: '#eab88e', hair: '#3a2a1a', body: '#4f9a8a', legs: '#4f9a8a', dir: c.rival ? c.dir : c.pid && c.arrived ? 'up' : 'down', step: 0, kind: 'doctor', glasses: !c.rival && !c.mio, hair: c.mio ? '#1e1a18' : c.rival ? '#d8dee9' : '#3a2a1a', body: c.rival || c.mio ? '#f4f6f8' : '#4f9a8a', legs: c.mio ? '#25304a' : c.rival ? '#2e3440' : '#4f9a8a', skin: c.mio ? '#f6d3b8' : '#eab88e', female: !!c.mio, long: !!c.mio }) }); } /* ミオは白衣に紺のズボン、黒髪 */
+    if (colleague) { const c = colleague; list.push({ y: c.y, f: () => ER.drawPerson(W, c.x * T, c.y * T - 3, { skin: '#eab88e', hair: '#3a2a1a', body: '#4f9a8a', legs: '#4f9a8a', dir: c.pid && c.arrived ? 'up' : 'down', step: 0, kind: 'doctor', glasses: !c.rival && !c.mio, hair: c.mio ? '#1e1a18' : c.rival ? '#d8dee9' : '#3a2a1a', body: c.rival || c.mio ? '#f4f6f8' : '#4f9a8a', legs: c.mio ? '#25304a' : c.rival ? '#2e3440' : '#4f9a8a', skin: c.mio ? '#f6d3b8' : '#eab88e', female: !!c.mio, long: !!c.mio }) }); } /* ミオは白衣に紺のズボン、黒髪 */
     for (const n of nurses) if (!n.away && !(night.ev3NurseOff && night.ev3NurseOff[nurses.indexOf(n)] > night.t)) list.push({ y: n.y, f: () => ER.drawPerson(W, n.x * T, n.y * T - 3, { skin: '#f2c9a0', hair: n.hair, body: n.body, legs: n.body, dir: n.dir, step: n.moving ? 1 + ((n.anim / 60) | 0) % 8 : 0, kind: 'nurse' }) });
     for (const v of visitors) list.push({ y: v.y, f: () => { ER.drawPerson(W, v.x * T, v.y * T - 3, { skin: '#f2c9a0', hair: v.vs.hair, body: v.vs.body, legs: v.vs.body, dir: v.dir, step: v.moving ? 1 + ((v.anim / 60) | 0) % 8 : 0, kind: v.vs.kind }); if (v.phase === 'come') ER.drawMark(W, v.x * T, v.y * T - 6, 'new', frame); } });
     for (const m of medics) list.push({ y: m.y, f: () => ER.drawPerson(W, m.x * T, m.y * T - 3, { skin: '#eab88e', hair: '#2b1d14', body: '#e08a3c', legs: '#4c566a', dir: m.dir, step: m.moving ? 1 + ((m.anim / 60) | 0) % 8 : 0, kind: 'medic' }) });
@@ -7390,9 +7572,8 @@ window.ER = window.ER || {};
       const px = doctor.x * T, py = doctor.y * T;
       if (night.idleRun && night.mode === 'sleep') { ER.drawLying(W, (M.napBed.x + 0.5) * T, M.napBed.y * T, { skin: '#f2c9a0', hair: '#1e1a18', body: '#f4f6f8', blanket: '#5e81ac' }); ER.drawMark(W, 33.5 * T, 2 * T, 'zzz', frame); return; }
       // 5章は白衣の娘、4章は体の一部が黒くなった主人公
-      ER.drawPerson(W, px, py - 3, { skin: doctor.hero ? '#f6d3b8' : night.rpgCh4 ? '#b8a8a0' : '#f2c9a0', hair: doctor.hero ? '#7a4a2a' : '#1e1a18', body: '#f4f6f8', legs: doctor.hero ? '#8a5a7a' : '#4c6a9a', dir: doctor.dir, step: doctor.moving ? 1 + ((doctor.anim / 55) | 0) % 8 : 0, kind: 'doctor' });
+      ER.drawPerson(W, px, py - 3, { skin: doctor.hero ? '#f6d3b8' : night.rpgCh4 ? '#b8a8a0' : '#f2c9a0', hair: '#1e1a18', body: '#f4f6f8', legs: doctor.hero ? '#25304a' : '#4c6a9a', dir: doctor.dir, step: doctor.moving ? 1 + ((doctor.anim / 55) | 0) % 8 : 0, kind: 'doctor', female: !!doctor.hero, long: !!doctor.hero }); /* 7章のミオは、一緒に当直するときと同じ見た目(黒髪、紺のズボン) */
       if (night.rpgCh4) { W.fillStyle = 'rgba(10,10,14,.85)'; W.fillRect(px + 4, py + 6, 3, 4); W.fillRect(px + 10, py + 1, 2, 3); }
-      if (doctor.hero) { W.fillStyle = '#7a4a2a'; W.fillRect(px + 3, py - 1, 2, 7); W.fillRect(px + 11, py - 1, 2, 7); }
     } });
     list.sort((a, b) => a.y - b.y).forEach(o => o.f());
     { const hx = hintXY(); if (hx) { const bx = hx.x * T, by = hx.y * T - 16 - Math.abs(Math.sin(frame / 8)) * 4; W.fillStyle = '#ebcb8b'; W.beginPath(); W.moveTo(bx - 5, by - 5); W.lineTo(bx + 5, by - 5); W.lineTo(bx, by + 2); W.closePath(); W.fill(); W.strokeStyle = '#0c0f16'; W.lineWidth = 1; W.stroke(); } }
@@ -7417,7 +7598,11 @@ window.ER = window.ER || {};
     g.imageSmoothingEnabled = !!ER.ART_SMOOTH; if (ER.ART_SMOOTH && cv.style.imageRendering !== 'auto') cv.style.imageRendering = 'auto';
     g.fillStyle = '#1b1f2a'; g.fillRect(0, 0, cv.width, cv.height);
     const cam = camera();
-    { const k = (ER.ART_RES || 1); g.drawImage(world, cam.x * k, cam.y * k, cam.vw * k, cam.vh * k, 0, 0, cv.width, cv.height); }
+    { // 見ている範囲が絵の外にはみ出すとき(引いて全体を見たとき)、iPhoneのSafariははみ出た分を切って残りを引き伸ばすので、
+      // 絵の中に入る部分だけを、同じ倍率のまま描く(イコプさん: 拡大・縮小で縦横比がぐちゃぐちゃ)
+      const k = (ER.ART_RES || 1), sx = cam.x * k, sy = cam.y * k, sw = cam.vw * k, sh = cam.vh * k, fx = cv.width / sw, fy = cv.height / sh;
+      const x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(world.width, sx + sw), y1 = Math.min(world.height, sy + sh);
+      if (x1 > x0 && y1 > y0) g.drawImage(world, x0, y0, x1 - x0, y1 - y0, (x0 - sx) * fx, (y0 - sy) * fy, (x1 - x0) * fx, (y1 - y0) * fy); }
     // 文字は画面の解像度で描く(読みやすさのため)
     const S = (wx, wy) => [(wx - cam.x) * scale, (wy - cam.y) * scale];
     const fs = Math.round(Math.max(13 * dprG, scale * (phone ? 5.5 : 6.2)));
@@ -7441,6 +7626,9 @@ window.ER = window.ER || {};
       g.fillStyle = 'rgba(20,24,34,.8)'; g.fillRect(x - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4);
       const c = Math.round(p.conf); g.fillStyle = `hsl(${Math.min(120, c * 1.2)},70%,48%)`; g.fillRect(x - w / 2, y - h / 2, w * c / 100, h);
       g.font = `${Math.round(fs * 0.85)}px DotGothic16, monospace`; label(x, y - h - fs * 0.7, (p.call || '') + ' ' + c + '%', 'rgba(20,24,34,.75)', '#fff', Math.round(fs * 0.85));
+      // 検査の様子(イコプさん: 結果待ちか、もう結果が出ているかがわかりにくい)
+      const ts = testStatus(p, a);
+      if (ts) { const blink = ts.kind === 'done' && (frame >> 4) % 2; label(x, y - h - fs * 0.7 - fs * 1.3, ts.text, ts.kind === 'wait' ? 'rgba(47,123,224,.95)' : blink ? 'rgba(255,214,90,.98)' : 'rgba(240,176,40,.98)', ts.kind === 'wait' ? '#fff' : '#2a1d00', Math.round(fs * 0.85)); }
     });
     // 医師の体力を頭の上の小さなバーで(イコプさんの指摘)
     {
@@ -7461,7 +7649,7 @@ window.ER = window.ER || {};
       label(x, y, { wait: '待っています…', sleep: '仮眠中…', study: '勉強中…' }[night.mode], 'rgba(20,24,34,.85)', '#fff', fs);
     }
     // もう1人の先生の名札(診察中は残り時間)
-    if (colleague) { const c = colleague, [x, y] = S(c.x * T + 8, c.y * T - 16); g.font = `${Math.round(fs * 0.9)}px DotGothic16, monospace`; label(x, y, c.name + (c.mio ? '(見学)' : '先生') + (c.rival ? ' ' + c.seen + '人 診察中' : '') + (c.pid && c.arrived ? ' 診察中 あと' + Math.max(0, Math.ceil(c.until - night.t)) + '分' : ''), 'rgba(40,90,80,.88)', '#fff', fs); }
+    if (colleague) { const c = colleague, [x, y] = S(c.x * T + 8, c.y * T - 16); g.font = `${Math.round(fs * 0.9)}px DotGothic16, monospace`; label(x, y, c.name + (c.mio ? '' : '先生') + (c.rival ? ' ' + c.seen + '人' : '') + (c.pid && c.arrived ? ' 診察中 あと' + Math.max(0, Math.ceil(c.until - night.t)) + '分' : ''), 'rgba(40,90,80,.88)', '#fff', fs); }
     // 画面の外にいる、結果が出た人・苦しそうな人・怒っている人を、画面の端の矢印で知らせる
     // 救急車が着いたところ(テストプレイ係の指摘: スマホでは画面の外になりやすい)も同じ矢印で知らせる
     const arrowTargets = [...actors.values()].filter(a => !a.hidden && !a.gone).map(a => ({ x: a.x, y: a.y, mk: markFor(a, night.get(a.pid)) })).concat(ambs.map(v => ({ x: v.x + 1, y: v.y + 1, mk: 'danger' })));
@@ -8022,7 +8210,7 @@ window.ER = window.ER || {};
     let key = '', text = '', sel = null;
     if (md) { key = 'modal'; }
     else if (first.status === 'waiting') { key = 'call'; text = '先生、患者さんが来ましたよ。空いている診察室の机で呼んでみましょう'; }
-    else if (first.status === 'slot' && !(sh && sh.kind === 'karte' && sh.pid === first.id)) { key = 'talk'; text = '診察室に入りましたね。そばで「話す」と、カルテが開きます'; }
+    else if (first.status === 'slot' && !(sh && sh.kind === 'karte' && sh.pid === first.id)) { key = first.nHist || first.nExam ? 'talk2' : 'talk'; text = first.nHist || first.nExam ? '続きは、もう一度そばで「話す」と、カルテが開きます' : '診察室に入りましたね。そばで「話す」と、カルテが開きます'; } /* 問診のあとに「診察室に入りましたね」がもう一度出るのは不自然(やるたろう) */
     else if (sh && sh.kind === 'karte') {
       if (sh.tests) { key = 'tests'; text = '光っている検査が、この人には効きそうです。押してみましょう';
         const btns = [...document.querySelectorAll('#sheet [data-test]:not([disabled]), #sheet [data-act="draw"]:not([disabled])')];
@@ -8112,13 +8300,17 @@ window.ER = window.ER || {};
   // 今の場面にあう曲。当直の外=day、体力が少ない=danger、患者が多い=busy、それ以外=calm
   function bgmScene() {
     const D = ER.rpgDebug || {}, n = D.night, m = D.modal, k = m && m.kind;
-    if (k === 'story') { if (n && n.hospital && n.hospital.id === 'kaminari') return 'kami'; const st = (D.story && D.story()) || {}; return st.ch === 2 || st.ch === 4 || n && n.rpgCh4 ? 'dark' : 'emotion'; }
+    if (k === 'story') { if (n && n.hospital && n.hospital.id === 'kaminari') return 'kami'; const st = (D.story && D.story()) || {}, q = D.storyQ, pg = q && q.pages && q.pages[q.i];
+      if (n && n.rpgCh5 && !(q && q.pages === ER.STORY.ENDING)) return 'dark'; /* 7章 主人公を治療している間は怖い曲(イコプさん 1/1) */
+      if (pg && pg.mio) return 'day'; /* ミオが話す場面は明るい日中の曲(イコプさん 1/1「スゴイ暗い！明るい曲に」) */
+      return st.ch === 2 || st.ch === 6 || n && n.rpgCh4 ? 'dark' : 'emotion'; } /* 暗い曲は2章と6章(前の4章)。8章にしたとき番号を直し忘れていた */
     if (k === 'ending') return 'ending';
     if (k === 'retire') return 'retire';
     if (k === 'title' || (!n && !D.profile)) return 'title';
     if (k === 'result' || k === 'reveal') return 'morning';
     if (k === 'shop') return 'shop';
     if (!n || n.over) return 'day';
+    if (n.rpgCh5) return 'dark'; /* 7章 主人公を治療している夜は怖い曲(イコプさん 1/1「ほんわかすぎる」) */
     if (n.doctor && n.doctor.kind === 'crash') return 'crash';
     if (n.stamina <= C.TIRED_LINE) return 'danger';
     if (n.hospital && n.hospital.id === 'kaminari') return 'kami';
