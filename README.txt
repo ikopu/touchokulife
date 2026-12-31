@@ -1,8 +1,8 @@
-ナイトシフト・ドクター 〜夜明けまでの救急外来〜(ホーム画面に置ける版。旧名: 当直ライフ)
+ナイトシフトドクター 〜夜明けまでの救急外来〜(ホーム画面に置ける版。旧名: 当直ライフ)
 
 GitHub Pages に置く手順
 1. GitHub で新しいリポジトリを作る(例: touchoku-life)。Public にする
-2. このフォルダの中身(index.html・manifest.webmanifest・sw.js・icons フォルダ・.nojekyll)を、そのままリポジトリにアップロードする
+2. このフォルダの中身(index.html・manifest.webmanifest・sw.js・icons フォルダ・bgm フォルダ・.nojekyll)を、そのままリポジトリにアップロードする
 3. リポジトリの Settings → Pages で、Branch を main・フォルダを / (root) にして Save
 4. 数分後に出る https://(ユーザー名).github.io/touchoku-life/ を iPhone の Safari で開く
 5. 共有ボタン → 「ホーム画面に追加」。アイコンから全画面で起動できる。一度開けば、電波がなくても起動する
